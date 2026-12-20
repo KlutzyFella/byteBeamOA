@@ -67,8 +67,8 @@ def _upsert_latest(conn, r: Reading, event_ts, received_at) -> None:
              last_seen = greatest(last_seen, %(rx)s),
              soc  = CASE WHEN %(ev)s > latest_event_ts THEN %(soc)s  ELSE soc  END,
              temp_c = CASE WHEN %(ev)s > latest_event_ts THEN %(t)s  ELSE temp_c END,
-             lat  = CASE WHEN %(ev)s > latest_event_ts THEN %(lat)s  ELSE lat  END,
-             lon  = CASE WHEN %(ev)s > latest_event_ts THEN %(lon)s  ELSE lon  END,
+             lat  = CASE WHEN %(ev)s > latest_event_ts AND %(lat)s::double precision IS NOT NULL THEN %(lat)s ELSE lat END,
+             lon  = CASE WHEN %(ev)s > latest_event_ts AND %(lat)s::double precision IS NOT NULL THEN %(lon)s ELSE lon END,
              latest_event_ts = greatest(latest_event_ts, %(ev)s)
            WHERE device_id = %(id)s""",
         {"rx": received_at, "ev": event_ts, "soc": r.battery.soc, "t": r.battery.temp_c,

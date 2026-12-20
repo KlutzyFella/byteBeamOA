@@ -194,3 +194,12 @@ def test_concurrent_first_messages_for_one_bus(client, sql):
     assert codes == [200] * 8
     assert sql("SELECT count(*) FROM devices")[0][0] == 1
     assert len(client.get("/alerts").json()) == 1
+
+
+def test_reading_without_gps_keeps_last_known_position(client):
+    now = datetime.now(UTC)
+    send(client, reading(1, ts=now - timedelta(seconds=1)))
+    send(client, reading(2, temp=41.0, ts=now, gps=None))
+    dev = client.get("/devices").json()[0]
+    assert dev["battery"]["temp_c"] == 41.0
+    assert dev["gps"] == {"lat": 12.5, "lon": 77.5}
