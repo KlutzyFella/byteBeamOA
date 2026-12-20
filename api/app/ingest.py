@@ -88,10 +88,10 @@ def _run_alert_rule(conn, r: Reading, event_ts) -> None:
         (r.device_id,),
     ).fetchone()
     state: alerts.AlertState = (
-        alerts.Alerting(open_row[0], open_row[1]) if open_row else alerts.Normal(streak)
+        alerts.Alerting(open_row[1]) if open_row else alerts.Normal(streak)
     )
     new_state, effect = alerts.step(state, r.battery.temp_c)
-    _apply(conn, r.device_id, event_ts, effect)
+    _apply(conn, r.device_id, event_ts, effect, open_row[0] if open_row else None)
     new_streak = new_state.streak if isinstance(new_state, alerts.Normal) else 0
     conn.execute(
         "UPDATE devices SET hot_streak = %s, last_alert_seq = %s WHERE device_id = %s",
@@ -99,7 +99,7 @@ def _run_alert_rule(conn, r: Reading, event_ts) -> None:
     )
 
 
-def _apply(conn, device_id: str, event_ts, effect: alerts.Effect) -> None:
+def _apply(conn, device_id: str, event_ts, effect: alerts.Effect, open_alert_id: int | None) -> None:
     match effect:
         case None:
             return
@@ -111,13 +111,13 @@ def _apply(conn, device_id: str, event_ts, effect: alerts.Effect) -> None:
                 (device_id, event_ts, temp_c),
             ).fetchone()
             _outbox(conn, row, "opened")
-        case alerts.RaiseMax(alert_id, temp_c):
-            conn.execute("UPDATE alerts SET max_temp_c = %s WHERE alert_id = %s", (temp_c, alert_id))
-        case alerts.CloseAlert(alert_id):
+        case alerts.RaiseMax(temp_c):
+            conn.execute("UPDATE alerts SET max_temp_c = %s WHERE alert_id = %s", (temp_c, open_alert_id))
+        case alerts.CloseAlert():
             row = conn.execute(
                 """UPDATE alerts SET status = 'closed', closed_at = %s WHERE alert_id = %s
                    RETURNING alert_id, device_id, status, opened_at, closed_at, max_temp_c""",
-                (event_ts, alert_id),
+                (event_ts, open_alert_id),
             ).fetchone()
             _outbox(conn, row, "closed")
 

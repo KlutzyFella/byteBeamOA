@@ -4,13 +4,10 @@ from app.alerts import Alerting, CloseAlert, Normal, OpenAlert, RaiseMax, step
 
 
 def run(temps, state=Normal(0)):
-    """Feed readings; return the effects emitted. Mimics the shell: after OpenAlert the
-    state carries a real alert id."""
+    """Feed readings; return the effects emitted and the final state."""
     effects = []
     for t in temps:
         state, effect = step(state, t)
-        if isinstance(effect, OpenAlert):
-            state = Alerting(1, effect.temp_c)
         effects.append(effect)
     return effects, state
 
@@ -18,14 +15,14 @@ def run(temps, state=Normal(0)):
 @pytest.mark.parametrize("state,temp,next_state,effect", [
     (Normal(0), 56, Normal(1), None),
     (Normal(1), 56, Normal(2), None),
-    (Normal(2), 56, Alerting(0, 56), OpenAlert(56)),
+    (Normal(2), 56, Alerting(56), OpenAlert(56)),
     (Normal(2), 55, Normal(0), None),
-    (Normal(2), 55.0001, Alerting(0, 55.0001), OpenAlert(55.0001)),
+    (Normal(2), 55.0001, Alerting(55.0001), OpenAlert(55.0001)),
     (Normal(1), 40, Normal(0), None),
-    (Alerting(7, 58), 49.9, Normal(0), CloseAlert(7)),
-    (Alerting(7, 58), 50, Alerting(7, 58), None),
-    (Alerting(7, 58), 59, Alerting(7, 59), RaiseMax(7, 59)),
-    (Alerting(7, 58), 52, Alerting(7, 58), None),
+    (Alerting(58), 49.9, Normal(0), CloseAlert()),
+    (Alerting(58), 50, Alerting(58), None),
+    (Alerting(58), 59, Alerting(59), RaiseMax(59)),
+    (Alerting(58), 52, Alerting(58), None),
 ])
 def test_step_table(state, temp, next_state, effect):
     assert step(state, temp) == (next_state, effect)
@@ -42,7 +39,7 @@ def test_brief_example_stays_open_then_closes():
     assert not any(isinstance(e, CloseAlert) for e in effects)
     assert isinstance(state, Alerting)
     effects, state = run([49], state)
-    assert effects == [CloseAlert(1)]
+    assert effects == [CloseAlert()]
     assert state == Normal(0)
 
 
