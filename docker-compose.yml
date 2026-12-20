@@ -43,5 +43,26 @@ services:
       api:
         condition: service_healthy
 
+  receiver:
+    build: ./receiver
+    environment:
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-local-demo-secret}
+      DB_PATH: /data/receiver.db
+    volumes:
+      - receiverdata:/data
+    ports:
+      - "9000:9000"
+
+  dispatcher:
+    build: ./dispatcher
+    environment:
+      DATABASE_URL: postgresql://fleet:fleet@db:5432/fleet
+      WEBHOOK_URL: http://receiver:9000/webhook
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-local-demo-secret}
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  receiverdata:
