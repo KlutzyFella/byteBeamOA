@@ -38,7 +38,7 @@ Unit and integration tests for the API run against a real Postgres:
 
 ```bash
 docker compose up -d db
-cd api && pip install -r requirements.txt && DATABASE_URL=postgresql://fleet:fleet@localhost:5432/fleet pytest
+cd api && pip install -r requirements.txt && DATABASE_URL=postgresql://fleet:fleet@localhost:55432/fleet pytest
 ```
 
 ## API
