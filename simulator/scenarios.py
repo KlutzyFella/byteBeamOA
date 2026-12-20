@@ -30,10 +30,11 @@ def encode(msg: dict) -> str:
 class Bus:
     """A simulated device. `make` is the only place seq advances."""
 
-    def __init__(self, device_id: str, rng: random.Random, scenario: "Scenario | None" = None):
+    def __init__(self, device_id: str, rng: random.Random, scenario: "Scenario | None" = None,
+                 first_seq: int = 1):
         self.device_id = device_id
         self.rng = rng
-        self.seq = 0
+        self.seq = first_seq - 1
         self.soc = rng.uniform(60, 95)
         self.temp = rng.uniform(35, 40)
         self.lat = BENGALURU[0] + rng.uniform(-0.02, 0.02)
@@ -171,7 +172,7 @@ class BadClock(Scenario):
 
 
 def clock_past() -> Scenario:
-    return BadClock(lambda seq, now: EPOCH + timedelta(seconds=seq), "ts=1970")
+    return BadClock(lambda seq, now: EPOCH + timedelta(seconds=seq % 86400), "ts=1970")
 
 
 def clock_future() -> Scenario:
@@ -216,6 +217,6 @@ SCENARIOS: dict[str, Callable[[], Scenario]] = {
 }
 
 
-def make_bus(device_id: str, rng: random.Random) -> Bus:
+def make_bus(device_id: str, rng: random.Random, first_seq: int = 1) -> Bus:
     factory = SCENARIOS.get(device_id, Normal)
-    return Bus(device_id, rng, factory())
+    return Bus(device_id, rng, factory(), first_seq)

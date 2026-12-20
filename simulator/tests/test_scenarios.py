@@ -130,3 +130,11 @@ def test_clock_past_and_future_use_real_next_seq():
 
 def test_registry_covers_scenario_buses():
     assert set(SCENARIOS) == {f"bus-00{i}" for i in (2, 3, 4, 5, 6, 8, 9)} | {"bus-010"}
+
+
+def test_seq_starts_at_first_seq_and_1970_bus_stays_in_1970():
+    bus = make_bus("bus-008", random.Random(1), first_seq=1_800_000_000)
+    now = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    msgs = [json.loads(s.body) for k in range(16) for s in bus.tick(k, now)]
+    assert msgs[0]["seq"] == 1_800_000_000
+    assert msgs[-1]["ts"].startswith("1970-01-0")

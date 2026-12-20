@@ -78,3 +78,15 @@ def test_reject_keeps_device_id_when_readable():
     assert parse(msg(battery=...)).device_id == "bus-017"
     assert parse(b'{"device_id":"bus-9","seq":').device_id == "bus-9"
     assert parse(b"[1]").device_id is None
+
+
+@pytest.mark.parametrize("over", [
+    {"ts": "9999-12-31T23:59:59-05:00"},
+    {"ts": "0001-01-01T00:00:00+05:00"},
+    {"seq": 2**63},
+    {"battery": {"soc": 50.0, "temp_c": 1e39}},
+    {"battery": {"soc": 50.0, "temp_c": -273.5}},
+])
+def test_values_the_database_cannot_hold_are_rejected(over):
+    r = parse(msg(**over))
+    assert isinstance(r, Reject) and r.reason == "invalid_field"

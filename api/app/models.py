@@ -2,11 +2,14 @@
 import json
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 MAX_BODY_BYTES = 64 * 1024
+MAX_SEQ = 2**63 - 1  # Postgres bigint
+MIN_TEMP_C, MAX_TEMP_C = -100.0, 200.0
 _DEVICE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 _DEVICE_ID_RE = re.compile(_DEVICE_ID_PATTERN)
 _DEVICE_ID_SCAN = re.compile(r'"device_id"\s*:\s*"([A-Za-z0-9_-]{1,64})"')
@@ -21,7 +24,7 @@ class _Strict(BaseModel):
 
 class Battery(_Strict):
     soc: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
-    temp_c: Annotated[float, Field(allow_inf_nan=False)]
+    temp_c: Annotated[float, Field(ge=MIN_TEMP_C, le=MAX_TEMP_C, allow_inf_nan=False)]
 
 
 class Gps(_Strict):
@@ -31,10 +34,18 @@ class Gps(_Strict):
 
 class Reading(_Strict):
     device_id: Annotated[str, Field(pattern=_DEVICE_ID_PATTERN)]
-    seq: Annotated[int, Field(ge=0)]
+    seq: Annotated[int, Field(ge=0, le=MAX_SEQ)]
     ts: AwareDatetime
     battery: Battery
     gps: Gps | None = None
+
+    @field_validator("ts")
+    @classmethod
+    def _representable_in_utc(cls, ts: datetime) -> datetime:
+        try:
+            return ts.astimezone(UTC)
+        except OverflowError:
+            raise ValueError("ts is outside the range a UTC timestamp can hold") from None
 
 
 @dataclass(frozen=True)

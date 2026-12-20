@@ -203,3 +203,19 @@ def test_reading_without_gps_keeps_last_known_position(client):
     dev = client.get("/devices").json()[0]
     assert dev["battery"]["temp_c"] == 41.0
     assert dev["gps"] == {"lat": 12.5, "lon": 77.5}
+
+
+def test_duplicate_still_proves_the_bus_is_alive(client, sql):
+    m = reading(1)
+    send(client, m)
+    sql("UPDATE devices SET last_seen = now() - interval '10 minutes'")
+    assert client.get("/devices").json()[0]["status"] == "offline"
+    assert send(client, m).json()["result"] == "duplicate"
+    assert client.get("/devices").json()[0]["status"] == "online"
+
+
+def test_value_the_database_rejects_is_a_counted_400(client, sql):
+    resp = send(client, reading(1, temp=1e-50))
+    assert resp.status_code == 400 and resp.json()["error"] == "invalid_field"
+    assert sql("SELECT reason FROM rejects") == [("invalid_field",)]
+    assert send(client, reading(2)).json()["result"] == "stored"

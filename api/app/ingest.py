@@ -27,6 +27,10 @@ def ingest(reading: Reading, received_at: datetime | None = None) -> IngestResul
     event_ts, clock_ok = clock.classify(reading.ts, received_at)
     with db.connection() as conn:
         if not _insert_telemetry(conn, reading, event_ts, received_at, clock_ok):
+            conn.execute(
+                "UPDATE devices SET last_seen = greatest(last_seen, %s) WHERE device_id = %s",
+                (received_at, reading.device_id),
+            )
             stats.inc("duplicate")
             return IngestResult("duplicate", clock_ok)
         _upsert_latest(conn, reading, event_ts, received_at)

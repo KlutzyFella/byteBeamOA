@@ -87,7 +87,10 @@ async def main():
     silent_device = os.environ.get("SILENT_DEVICE", "bus-017")
     silent_after = float(os.environ.get("SILENT_AFTER_S", "60"))
     rng = random.Random()
-    buses = [make_bus(f"bus-{i:03d}", random.Random(rng.random())) for i in range(1, num + 1)]
+    # A bus sends at most one new seq per second, so starting at the Unix time keeps seq
+    # increasing across simulator restarts while the database keeps earlier readings.
+    first_seq = int(time.time())
+    buses = [make_bus(f"bus-{i:03d}", random.Random(rng.random()), first_seq) for i in range(1, num + 1)]
     stats: Counter = Counter()
     log.info("starting %d buses -> %s (silent: %s after %ss)", num, url, silent_device, silent_after)
     limits = httpx.Limits(max_connections=num, max_keepalive_connections=num)

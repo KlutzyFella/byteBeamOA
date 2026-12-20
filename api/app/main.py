@@ -3,6 +3,7 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import datetime
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
@@ -44,7 +45,12 @@ def _handle_ingest(raw: bytes):
     if isinstance(parsed, Reject):
         ingest.record_reject(parsed, raw)
         return _error(400, parsed.reason, parsed.detail)
-    result = ingest.ingest(parsed)
+    try:
+        result = ingest.ingest(parsed)
+    except psycopg.DataError as exc:
+        reject = Reject("invalid_field", parsed.device_id, str(exc).splitlines()[0][:200])
+        ingest.record_reject(reject, raw)
+        return _error(400, reject.reason, reject.detail)
     return {"result": result.result, "clock_ok": result.clock_ok}
 
 
