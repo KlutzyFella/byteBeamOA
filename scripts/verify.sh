@@ -13,7 +13,8 @@ cleanup() { docker compose -p "$PROJECT" down -v >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
 cleanup
-docker compose -p "$PROJECT" up -d --build --wait db api
+docker compose -p "$PROJECT" build
+docker compose -p "$PROJECT" up -d --wait db api
 docker compose -p "$PROJECT" up -d simulator
 echo "simulator running; waiting ${RUN_S}s (bus-017 silent after ${SILENT_AFTER_S}s, offline after ${OFFLINE_AFTER_S}s more)"
 sleep "$RUN_S"

@@ -26,6 +26,8 @@ curl -s localhost:8000/stats
 
 bus-017 stops sending 60 seconds after start. `GET /devices` shows it as `offline` 5 minutes after its last reading.
 
+Data persists in the `pgdata` volume across restarts. The simulator starts each bus's `seq` at the current Unix time in milliseconds, so a second `docker compose up` continues from where the first one stopped. To start from an empty database, run `docker compose down -v`.
+
 ## Verify it
 
 ```bash
@@ -69,10 +71,10 @@ I did not pick TimescaleDB, because a hypertable requires every unique index to 
 
 | Case | What happens |
 |---|---|
-| The same message arrives twice | The insert hits the primary key `(device_id, seq)` and does nothing. The API answers `{"result":"duplicate"}` and changes no state. |
+| The same message arrives twice | The insert hits the primary key `(device_id, seq)` and does nothing. The API answers `{"result":"duplicate"}`. The only change is `last_seen`, because a retransmit still proves the bus is alive. |
 | A message arrives out of order | The message is stored. The latest state changes only when the reading's `event_ts` is newer than the one shown. The alert rule ignores a reading whose `seq` is below the last one it processed. |
 | The device clock is wrong | See [Wrong device clocks](#wrong-device-clocks). |
-| Malformed JSON, or `battery` is missing | The API answers `400` with a reason (`malformed_json`, `missing_battery`, `invalid_field`, or `too_large`). It writes the raw body, truncated to 4 KiB, to the `rejects` table and counts it in `/stats`. One bad message never stops the service. |
+| Malformed JSON, or `battery` is missing | The API answers `400` with a reason (`malformed_json`, `missing_battery`, `invalid_field`, or `too_large`). `invalid_field` also covers values the database cannot hold: a `temp_c` outside -100 to 200 °C, a `seq` above the `bigint` range, and a `ts` too far out for a UTC timestamp, such as year 9999 at UTC-5. It writes the raw body, truncated to 4 KiB, to the `rejects` table and counts it in `/stats`. One bad message never stops the service. |
 | A bus goes silent | `GET /devices` computes `status` at read time. A bus is `offline` when `now() - last_seen` is 5 minutes or more. No background job is needed, so the status is never stale. |
 
 ### Wrong device clocks
@@ -103,7 +105,7 @@ The original `ts` is kept and returned by the history endpoint. Nothing is lost,
 
 The ingest transaction loads the state from the database, calls `step`, and writes the effect. The readings in the brief's example, 54, 56, 57, 58, 56, 52, 53, 49, open one alert at 58 and close it at 49. A unit test checks that sequence. `opened_at` and `closed_at` are the `event_ts` of the readings that opened and closed the alert.
 
-The streak counts readings in `seq` order, not arrival order. A late reading that arrives after newer ones is stored but does not count, because the streak has already moved past it.
+The streak counts readings in arrival order and skips any reading whose `seq` is at or below the last one counted. A late reading is stored but never counted. If readings are reordered within the three-reading window, the rule can open an alert that the true order would not open, or close one late. Both errors keep the alert open longer, which is the safer side for a battery.
 
 ## Simulator scenarios
 
@@ -187,8 +189,10 @@ When an alert opens or closes, the ingest transaction also writes a row to the `
 | Header | Value |
 |---|---|
 | `X-Fleet-Timestamp` | Unix seconds at send time. Each retry is signed again with a new timestamp. |
-| `X-Fleet-Signature` | `sha256=` and the hex HMAC-SHA256 of `"<timestamp>." + body`, keyed with `WEBHOOK_SECRET` |
+| `X-Fleet-Signature` | `sha256=` and the hex HMAC-SHA256 of `"<timestamp>.<idempotency key>." + body`, keyed with `WEBHOOK_SECRET` |
 | `Idempotency-Key` | The event key, for example `alert-7-opened`. It is the same on every retry. |
+
+The signature covers the idempotency key. Otherwise an attacker could replay a captured request with a later event's key, and the receiver would drop the real event as a duplicate.
 
 The dispatcher works through the outbox with these rules:
 

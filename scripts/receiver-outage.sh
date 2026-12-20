@@ -15,7 +15,8 @@ cleanup() { dc down -v >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
 cleanup
-dc up -d --build --wait db api receiver
+dc build
+dc up -d --wait db api receiver
 dc up -d simulator dispatcher
 echo "warming up for 30s so some alerts are delivered normally"
 sleep 30

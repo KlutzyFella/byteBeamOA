@@ -34,6 +34,7 @@ services:
 
   simulator:
     build: ./simulator
+    init: true
     environment:
       INGEST_URL: http://api:8000/ingest
       NUM_BUSES: 20

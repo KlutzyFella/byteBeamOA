@@ -87,9 +87,9 @@ async def main():
     silent_device = os.environ.get("SILENT_DEVICE", "bus-017")
     silent_after = float(os.environ.get("SILENT_AFTER_S", "60"))
     rng = random.Random()
-    # A bus sends at most one new seq per second, so starting at the Unix time keeps seq
-    # increasing across simulator restarts while the database keeps earlier readings.
-    first_seq = int(time.time())
+    # A bus uses about one seq per second, so starting at the Unix time in milliseconds puts
+    # a restarted simulator far past every seq the database already holds.
+    first_seq = int(time.time() * 1000)
     buses = [make_bus(f"bus-{i:03d}", random.Random(rng.random()), first_seq) for i in range(1, num + 1)]
     stats: Counter = Counter()
     log.info("starting %d buses -> %s (silent: %s after %ss)", num, url, silent_device, silent_after)
