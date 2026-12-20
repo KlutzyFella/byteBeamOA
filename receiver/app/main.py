@@ -60,10 +60,3 @@ def create_app() -> FastAPI:
 
     return app
 
-
-def __getattr__(name):
-    # `uvicorn app.main:app` builds the app on first access, so importing this
-    # module in tests does not require WEBHOOK_SECRET.
-    if name == "app":
-        return create_app()
-    raise AttributeError(name)
