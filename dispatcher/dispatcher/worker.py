@@ -81,7 +81,7 @@ class Dispatcher:
         headers = {
             "Content-Type": "application/json",
             "X-Fleet-Timestamp": ts,
-            "X-Fleet-Signature": sign(self.cfg.webhook_secret, ts, body),
+            "X-Fleet-Signature": sign(self.cfg.webhook_secret, ts, row.event_key, body),
             "Idempotency-Key": row.event_key,
         }
         try:

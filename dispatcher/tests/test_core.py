@@ -3,12 +3,12 @@ import pytest
 from dispatcher.core import backoff, classify, sign
 
 # Computed with receiver/app/verify.py::sign.
-VECTOR = "sha256=dd7d7f181ab16b6a866c5520809a700fff1815d99307b7bc29943b341c14ce26"
+VECTOR = "sha256=2b30409ceffaec39a30b8246d3690bb74f3a4aaf486f6c5246872271c0f613cd"
 
 
 def test_sign_matches_receiver_vector():
     body = b'{"event":"alert.opened","alert":{"alert_id":7}}'
-    assert sign("s3cret", "1766052000", body) == VECTOR
+    assert sign("s3cret", "1766052000", "alert-7-opened", body) == VECTOR
 
 
 def test_backoff_grows_and_caps():

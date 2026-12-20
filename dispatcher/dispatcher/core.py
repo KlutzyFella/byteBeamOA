@@ -9,9 +9,11 @@ SIGNATURE_PREFIX = "sha256="
 Outcome = Literal["delivered", "retry", "permanent"]
 
 
-def sign(secret: str, timestamp: str, body: bytes) -> str:
-    """X-Fleet-Signature value: sha256=<hex HMAC of "<timestamp>." + body>."""
-    mac = hmac.new(secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256)
+def sign(secret: str, timestamp: str, key: str, body: bytes) -> str:
+    """X-Fleet-Signature value: sha256=<hex HMAC of "<timestamp>.<idempotency key>." + body>.
+
+    The key is signed so a replayed request cannot claim another event's key."""
+    mac = hmac.new(secret.encode(), f"{timestamp}.{key}.".encode() + body, hashlib.sha256)
     return SIGNATURE_PREFIX + mac.hexdigest()
 
 

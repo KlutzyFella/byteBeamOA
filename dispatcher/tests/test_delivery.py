@@ -32,7 +32,7 @@ def test_retries_5xx_then_delivers_with_same_key_and_valid_signature(
         ts = r["headers"]["X-Fleet-Timestamp"]
         assert abs(time.time() - int(ts)) < 5
         assert hmac.compare_digest(r["headers"]["X-Fleet-Signature"],
-                                   sign("test-secret", ts, r["body"]))
+                                   sign("test-secret", ts, r["headers"]["Idempotency-Key"], r["body"]))
         assert r["headers"]["Content-Type"] == "application/json"
     body = receiver.requests[0]["body"]
     assert json.loads(body) == {"event": "alert.opened", "alert": {"alert_id": 1}}

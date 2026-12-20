@@ -35,7 +35,7 @@ def create_app() -> FastAPI:
             log.info("result=bad_request key=%s", key)
             return _err(400, "bad_request")
         try:
-            verify(secret, ts, sig, body, time.time(), tolerance)
+            verify(secret, ts, key, sig, body, time.time(), tolerance)
         except VerificationError as e:
             log.info("result=%s key=%s", e.code, key)
             return _err(401, e.code)

@@ -20,7 +20,7 @@ def env(tmp_path, monkeypatch):
 
 def post(client, body=BODY, key="alert-7-opened", secret=SECRET, age=0, headers=None):
     ts = str(int(time.time()) - age)
-    h = {"X-Fleet-Timestamp": ts, "X-Fleet-Signature": sign(secret, ts, body),
+    h = {"X-Fleet-Timestamp": ts, "X-Fleet-Signature": sign(secret, ts, key, body),
          "Idempotency-Key": key, "Content-Type": "application/json"}
     h.update(headers or {})
     return client.post("/webhook", content=body, headers=h)
@@ -46,7 +46,7 @@ def test_tampered_body(env):
     c = TestClient(create_app())
     ts = str(int(time.time()))
     r = c.post("/webhook", content=BODY + b" ", headers={
-        "X-Fleet-Timestamp": ts, "X-Fleet-Signature": sign(SECRET, ts, BODY),
+        "X-Fleet-Timestamp": ts, "X-Fleet-Signature": sign(SECRET, ts, "k", BODY),
         "Idempotency-Key": "k"})
     assert r.status_code == 401 and r.json() == {"error": "bad_signature"}
 
@@ -79,7 +79,7 @@ def test_stale_and_bad_sig_reports_bad_signature(env):
 def test_missing_headers(env, drop):
     c = TestClient(create_app())
     ts = str(int(time.time()))
-    h = {"X-Fleet-Timestamp": ts, "X-Fleet-Signature": sign(SECRET, ts, BODY),
+    h = {"X-Fleet-Timestamp": ts, "X-Fleet-Signature": sign(SECRET, ts, "k", BODY),
          "Idempotency-Key": "k"}
     del h[drop]
     assert c.post("/webhook", content=BODY, headers=h).status_code == 400
@@ -111,3 +111,14 @@ def test_secret_required(tmp_path, monkeypatch):
             monkeypatch.setenv("WEBHOOK_SECRET", val)
         with pytest.raises(RuntimeError):
             create_app()
+
+
+def test_replayed_signature_cannot_claim_another_key(env):
+    c = TestClient(create_app())
+    ts = str(int(time.time()))
+    h = {"X-Fleet-Timestamp": ts, "X-Fleet-Signature": sign(SECRET, ts, "alert-7-opened", BODY),
+         "Idempotency-Key": "alert-7-opened"}
+    assert c.post("/webhook", content=BODY, headers=h).json() == {"result": "accepted"}
+    replay = {**h, "Idempotency-Key": "alert-8-opened"}
+    r = c.post("/webhook", content=BODY, headers=replay)
+    assert r.status_code == 401 and r.json() == {"error": "bad_signature"}
