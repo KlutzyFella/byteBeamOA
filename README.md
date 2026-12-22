@@ -13,7 +13,8 @@ The command starts five services:
 - `db`, PostgreSQL 16, with the schema from [db/schema.sql](db/schema.sql).
 - `api`, the FastAPI service on <http://localhost:8000>.
 - `simulator`, 20 buses that each send one reading per second and produce every edge case in the brief.
-- `dispatcher`, which sends alert events to `receiver`, a stand-in for the customer's system, as signed webhooks. See [Alert webhook](#alert-webhook-optional-extension).
+- `dispatcher`, which sends alert events as signed webhooks. See [Alert webhook](#alert-webhook-optional-extension).
+- `receiver`, a stand-in for the customer's system on <http://localhost:9000>, which verifies and stores those webhooks.
 
 Then query it:
 

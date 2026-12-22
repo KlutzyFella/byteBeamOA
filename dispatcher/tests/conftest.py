@@ -8,7 +8,7 @@ import pytest
 
 from dispatcher.config import Config
 
-DB_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://fleet:fleet@localhost:5433/fleet")
+DB_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://fleet:fleet@localhost:55432/fleet")
 SECRET = "test-secret"
 
 
@@ -17,7 +17,7 @@ def db():
     try:
         conn = psycopg.connect(DB_URL, autocommit=True)
     except psycopg.OperationalError:
-        pytest.skip("no Postgres at TEST_DATABASE_URL (default localhost:5433)")
+        pytest.skip("no Postgres at TEST_DATABASE_URL (default localhost:55432)")
     conn.execute("TRUNCATE outbox RESTART IDENTITY")
     yield conn
     conn.close()
