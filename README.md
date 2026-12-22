@@ -37,12 +37,34 @@ scripts/verify.sh
 
 The script starts the stack under its own Compose project with short timeouts: bus-017 goes silent after 20 s and counts as offline after 30 s. After 75 s, [scripts/check.py](scripts/check.py) checks every case in the brief through the public API and exits non-zero on any failure.
 
-Unit and integration tests for the API run against a real Postgres:
+### Unit and integration tests
+
+Each service has its own tests: 119 in total. The API and dispatcher tests run against a real Postgres, the compose `db` service on host port 55432. Both truncate tables before each test, so run them against a database you can wipe.
+
+Install the dependencies of all four services into one Python 3.12 virtualenv, from the repository root:
 
 ```bash
-docker compose up -d db
-cd api && pip install -r requirements.txt && DATABASE_URL=postgresql://fleet:fleet@localhost:55432/fleet pytest
+pip install -r api/requirements.txt -r simulator/requirements.txt -r receiver/requirements-dev.txt -r dispatcher/requirements-dev.txt
 ```
+
+Start Postgres, then run each suite from its own folder:
+
+```bash
+docker compose up -d --wait db
+(cd api && DATABASE_URL=postgresql://fleet:fleet@localhost:55432/fleet pytest)
+(cd simulator && pytest)
+(cd receiver && pytest)
+(cd dispatcher && pytest)
+```
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `api` | 73 | The alert state machine, clock and input rules, and every case in the brief over HTTP against Postgres |
+| `simulator` | 11 | Each scenario's messages and `seq` rules |
+| `receiver` | 16 | Signature, timestamp and replay checks, and dedupe across a restart |
+| `dispatcher` | 19 | Signing, backoff, retry, in-order delivery, dead-lettering, and resume after a restart, against Postgres |
+
+The dispatcher tests use `TEST_DATABASE_URL` when it is set.
 
 ## API
 
@@ -180,6 +202,14 @@ What I would do next:
 3. Write readings to a columnar or time-series store in batches, such as ClickHouse or TimescaleDB with dedupe on a ReplacingMergeTree or upsert key.
 4. Keep the latest state in Redis or in a small PostgreSQL table that the consumer updates in batches.
 5. Add per-device rate limits and authentication with device certificates.
+
+### What I would improve with more time
+
+- **Load-test at 200 buses.** The 200-bus estimate above comes from the measured row size, not from a throughput run. I would run the simulator with `NUM_BUSES=200`, then check ingest latency, the connection pool, and Postgres commit time.
+- **Retry server errors in the simulator.** It retries only when the API is unreachable. A `500` drops that reading. A real device should retry any 5xx with the same `seq`, which the primary key makes safe.
+- **Notify when a bus goes offline.** Offline status is computed when someone asks, so nothing fires at the moment a bus goes silent. A periodic job could write `bus.offline` events to the same outbox.
+- **Stop one failing webhook from holding up the rest.** The dispatcher sends events in one global order. Ordering per bus would keep `opened` before `closed` without one failing event blocking every other bus, and it would allow more than one dispatcher, using `SELECT ... FOR UPDATE SKIP LOCKED`.
+- **Add cursor pagination and durable counters.** History would page on `(event_ts, seq)`. `/stats` would be computed from the tables instead of process memory.
 
 ## Alert webhook (optional extension)
 
